@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Message Integrity Verification</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family: "Segoe UI", sans-serif;
+}
+
+body{
+min-height:100vh;
+background: linear-gradient(135deg,#020617,#0f172a,#020617);
+color:white;
+padding:40px;
+}
+
+h1{
+text-align:center;
+margin-bottom:25px;
+font-size:34px;
+letter-spacing:1px;
+background: linear-gradient(90deg,#38bdf8,#4ade80);
+-webkit-background-clip:text;
+color:transparent;
+}
+
+.status{
+width:400px;
+margin:auto;
+margin-bottom:35px;
+padding:15px;
+border-radius:10px;
+text-align:center;
+font-weight:bold;
+background:rgba(255,255,255,0.05);
+border:1px solid rgba(255,255,255,0.1);
+backdrop-filter:blur(8px);
+}
+
+.secure{color:#4ade80;}
+.tampered{color:#f87171;}
+
+.container{
+display:flex;
+justify-content:center;
+align-items:center;
+gap:50px;
+flex-wrap:wrap;
+}
+
+.card{
+width:380px;
+padding:30px;
+border-radius:16px;
+background:rgba(255,255,255,0.05);
+border:1px solid rgba(255,255,255,0.1);
+backdrop-filter: blur(15px);
+box-shadow:0 10px 35px rgba(0,0,0,0.6);
+transition:0.3s;
+}
+
+.card:hover{
+transform:translateY(-5px);
+box-shadow:0 20px 40px rgba(0,0,0,0.7);
+}
+
+.card h2{
+margin-bottom:18px;
+color:#38bdf8;
+display:flex;
+align-items:center;
+gap:10px;
+}
+
+label{
+font-size:14px;
+opacity:0.8;
+}
+
+select,textarea{
+width:100%;
+margin-top:8px;
+margin-bottom:12px;
+padding:12px;
+border-radius:8px;
+border:1px solid rgba(255,255,255,0.1);
+background:#020617;
+color:white;
+outline:none;
+transition:0.2s;
+}
+
+select:focus,textarea:focus{
+border-color:#38bdf8;
+}
+
+textarea{
+height:95px;
+resize:none;
+}
+
+button{
+width:100%;
+margin-top:10px;
+padding:12px;
+border:none;
+border-radius:8px;
+background:linear-gradient(135deg,#3b82f6,#2563eb);
+color:white;
+font-weight:bold;
+cursor:pointer;
+transition:0.25s;
+}
+
+button:hover{
+transform:scale(1.04);
+box-shadow:0 5px 20px rgba(59,130,246,0.5);
+}
+
+.sendBtn{
+background:linear-gradient(135deg,#22c55e,#16a34a);
+}
+
+.sendBtn:hover{
+box-shadow:0 5px 20px rgba(34,197,94,0.6);
+}
+
+.arrow{
+font-size:60px;
+color:#38bdf8;
+animation:flow 1.8s infinite alternate;
+}
+
+@keyframes flow{
+from{transform:translateX(-8px);}
+to{transform:translateX(8px);}
+}
+
+.result{
+margin-top:18px;
+padding:14px;
+border-radius:8px;
+text-align:center;
+font-weight:bold;
+font-size:15px;
+}
+
+.success{
+background:#052e16;
+color:#4ade80;
+border:1px solid #166534;
+}
+
+.error{
+background:#450a0a;
+color:#f87171;
+border:1px solid #991b1b;
+}
+
+.warning{
+background:#78350f;
+color:#facc15;
+border:1px solid #f59e0b;
+}
+
+@media(max-width:900px){
+
+.container{
+flex-direction:column;
+}
+
+.arrow{
+transform:rotate(90deg);
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1><i class="fa-solid fa-shield-halved"></i> Message Integrity Dashboard</h1>
+
+<div class="status" id="status">
+System Status : Waiting for Verification
+</div>
+
+<div class="container">
+
+<!-- Sender -->
+
+<div class="card">
+
+<h2><i class="fa-solid fa-paper-plane"></i> Sender</h2>
+
+<label>Hash Algorithm</label>
+
+<select id="senderAlgo">
+<option value="MD5">MD5</option>
+<option value="SHA1">SHA1</option>
+</select>
+
+<textarea id="senderMsg" placeholder="Enter message"></textarea>
+
+<button onclick="generateHash()">Generate Digest</button>
+
+<textarea id="transmittedData" placeholder="Generated message + digest"></textarea>
+
+<button class="sendBtn" onclick="sendToReceiver()">Send To Receiver</button>
+
+</div>
+
+<div class="arrow">➡</div>
+
+<!-- Receiver -->
+
+<div class="card">
+
+<h2><i class="fa-solid fa-inbox"></i> Receiver</h2>
+
+<label>Hash Algorithm</label>
+
+<select id="receiverAlgo">
+<option value="MD5">MD5</option>
+<option value="SHA1">SHA1</option>
+</select>
+
+<textarea id="receiverData" placeholder="Received message"></textarea>
+
+<button onclick="verifyIntegrity()">Verify Integrity</button>
+
+<div id="result" class="result"></div>
+
+</div>
+
+</div>
+
+<script>
+
+function computeHash(message,algorithm){
+
+if(algorithm==="MD5")
+return CryptoJS.MD5(message).toString();
+
+else
+return CryptoJS.SHA1(message).toString();
+
+}
+
+function generateHash(){
+
+const message=document.getElementById("senderMsg").value;
+const algo=document.getElementById("senderAlgo").value;
+
+const hash=computeHash(message,algo);
+
+localStorage.setItem("originalMessage",message);
+localStorage.setItem("originalHash",hash);
+
+const transmitted=message+"||"+hash;
+
+document.getElementById("transmittedData").value=transmitted;
+
+}
+
+function sendToReceiver(){
+
+document.getElementById("receiverData").value =
+document.getElementById("transmittedData").value;
+
+}
+
+function verifyIntegrity(){
+
+const transmitted=document.getElementById("receiverData").value;
+const algo=document.getElementById("receiverAlgo").value;
+
+if(!transmitted.includes("||")){
+showResult("⚠ Invalid transmission format","warning");
+return;
+}
+
+const parts=transmitted.split("||");
+
+const receivedMessage=parts[0];
+const receivedHash=parts[1];
+
+const recalculatedHash=computeHash(receivedMessage,algo);
+
+const originalMsg=localStorage.getItem("originalMessage");
+const originalHash=localStorage.getItem("originalHash");
+
+if(recalculatedHash===receivedHash){
+
+showResult("✅ Message not modified","success");
+
+document.getElementById("status").innerHTML =
+"<span class='secure'>System Status : Secure ✔</span>";
+
+return;
+}
+
+if(receivedMessage!==originalMsg){
+
+showResult("❌ Message modified","error");
+
+document.getElementById("status").innerHTML =
+"<span class='tampered'>System Status : Message Tampered ⚠</span>";
+
+return;
+}
+
+if(receivedMessage===originalMsg && receivedHash!==originalHash){
+
+showResult("⚠ Digest modified","warning");
+
+document.getElementById("status").innerHTML =
+"<span class='tampered'>System Status : Digest Tampered ⚠</span>";
+
+return;
+}
+
+}
+
+function showResult(message,type){
+
+const result=document.getElementById("result");
+
+result.className="result "+type;
+
+result.innerHTML=message;
+
+}
+
+</script>
+
+</body>
+</html>
